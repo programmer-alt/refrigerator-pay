@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { OrderDto, OrderStatus } from '../types';
 
 interface OrderCreateData {
@@ -7,19 +10,49 @@ interface OrderCreateData {
   customerEmail: string;
 }
 
-/**
- * OrderService — in-memory хранилище заказов.
- *
- * Использует Map для хранения заказов в оперативной памяти.
- * Данные не сохраняются между перезапусками сервера.
- * Подходит для демо и тестирования без внешней БД.
- */
 export class OrderService {
   private orders = new Map<string, OrderDto>();
+  private readonly persistencePath: string;
+
+  constructor(options?: string | { persistenceDir?: string }) {
+    if (typeof options === 'string') {
+      this.persistencePath = path.join(options, 'orders.json');
+    } else if (options?.persistenceDir) {
+      this.persistencePath = path.join(options.persistenceDir, 'orders.json');
+    } else {
+      this.persistencePath = path.join(process.cwd(), 'orders.json');
+    }
+    this.loadFromDisk();
+  }
+
+  private saveToDisk(): void {
+    const ordersArray = Array.from(this.orders.values());
+    const json = JSON.stringify(ordersArray, null, 2);
+    fs.writeFileSync(this.persistencePath, json, 'utf-8');
+  }
+
+  private loadFromDisk(): void {
+    if (!fs.existsSync(this.persistencePath)) return;
+    try {
+      const data = fs.readFileSync(this.persistencePath, 'utf-8');
+      const ordersArray: OrderDto[] = JSON.parse(data);
+      for (const order of ordersArray) {
+        this.orders.set(order.id, order);
+      }
+    } catch {
+      // corrupt file, start fresh
+    }
+  }
+
+  private generateId(): string {
+    return crypto.randomUUID();
+  }
 
   async createOrder(data: OrderCreateData): Promise<OrderDto> {
+    const id = this.generateId();
+    const now = new Date().toISOString();
     const order: OrderDto = {
-      id: `ord_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      id,
       title: data.title,
       price: data.price,
       currency: data.currency,
@@ -27,16 +60,16 @@ export class OrderService {
       customerEmail: data.customerEmail,
       paymentId: null,
       idempotencyKey: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
-
-    this.orders.set(order.id, order);
+    this.orders.set(id, order);
+    this.saveToDisk();
     return order;
   }
 
   async getOrderById(id: string): Promise<OrderDto | null> {
-    return this.orders.get(id) ?? null;
+    return this.orders.get(id) || null;
   }
 
   async updateOrderStatus(
@@ -45,29 +78,22 @@ export class OrderService {
   ): Promise<OrderDto | null> {
     const order = this.orders.get(orderId);
     if (!order) return null;
-
-    const updated: OrderDto = {
-      ...order,
-      status,
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.orders.set(orderId, updated);
-    return updated;
+    order.status = status;
+    order.updatedAt = new Date().toISOString();
+    this.saveToDisk();
+    return order;
   }
 
-  async updatePaymentId(orderId: string, paymentId: string): Promise<OrderDto | null> {
+  async updatePaymentId(
+    orderId: string,
+    paymentId: string
+  ): Promise<OrderDto | null> {
     const order = this.orders.get(orderId);
     if (!order) return null;
-
-    const updated: OrderDto = {
-      ...order,
-      paymentId,
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.orders.set(orderId, updated);
-    return updated;
+    order.paymentId = paymentId;
+    order.updatedAt = new Date().toISOString();
+    this.saveToDisk();
+    return order;
   }
 
   async updateIdempotencyKey(
@@ -76,14 +102,9 @@ export class OrderService {
   ): Promise<OrderDto | null> {
     const order = this.orders.get(orderId);
     if (!order) return null;
-
-    const updated: OrderDto = {
-      ...order,
-      idempotencyKey,
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.orders.set(orderId, updated);
-    return updated;
+    order.idempotencyKey = idempotencyKey;
+    order.updatedAt = new Date().toISOString();
+    this.saveToDisk();
+    return order;
   }
 }

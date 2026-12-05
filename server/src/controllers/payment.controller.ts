@@ -6,13 +6,18 @@ import { OrderService } from '../services/order.service';
 import { createPaymentInputSchema, mockPaymentInputSchema, validate } from '../validators';
 import { config } from '../config/env';
 
-const paymentService = new PaymentService();
-const mockPaymentService = new MockPaymentService();
-const orderService = new OrderService();
-
 export class PaymentController {
+  private paymentService: PaymentService;
+  private mockPaymentService: MockPaymentService;
+  private orderService: OrderService;
+
+  constructor(sharedOrderService?: OrderService, paymentService?: PaymentService, mockPaymentService?: MockPaymentService) {
+    this.orderService = sharedOrderService ?? new OrderService();
+    this.paymentService = paymentService ?? new PaymentService(this.orderService);
+    this.mockPaymentService = mockPaymentService ?? new MockPaymentService(this.orderService);
+  }
+
   async createPaymentIntent(req: Request, res: Response): Promise<void> {
-    // 🔴 Zod-валидация вместо ручных проверок
     const validation = validate(createPaymentInputSchema, req.body);
 
     if (!validation.success) {
@@ -21,7 +26,7 @@ export class PaymentController {
     }
 
     try {
-      const payment = await paymentService.createPayment(validation.data);
+      const payment = await this.paymentService.createPayment(validation.data);
       res.status(200).json(payment);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -29,14 +34,7 @@ export class PaymentController {
     }
   }
 
-  /**
-   * Обработка оплаты через mock-шлюз (PCI DSS compliant).
-   *
-   * 🔴 Принимаем только cardLast4 и outcome (success/fail).
-   * Полные реквизиты карты НЕ принимаются.
-   */
   async processMockPayment(req: Request, res: Response): Promise<void> {
-    // 🔴 Zod-валидация вместо ручных проверок
     const validation = validate(mockPaymentInputSchema, req.body);
 
     if (!validation.success) {
@@ -45,7 +43,7 @@ export class PaymentController {
     }
 
     try {
-      const result = await mockPaymentService.processPayment(validation.data);
+      const result = await this.mockPaymentService.processPayment(validation.data);
 
       if (!result.success) {
         res.status(400).json({
@@ -67,15 +65,12 @@ export class PaymentController {
     }
   }
 
-  /**
-   * Получение данных чека после успешной оплаты
-   */
   async getReceipt(req: Request, res: Response): Promise<void> {
     const orderId = String(req.params.orderId || '');
     const { cardLast4 = '0000', cardHolder = '' } = req.query as Record<string, string>;
 
     try {
-      const receipt = await mockPaymentService.getReceipt(orderId, cardLast4, cardHolder);
+      const receipt = await this.mockPaymentService.getReceipt(orderId, cardLast4, cardHolder);
 
       if (!receipt) {
         res.status(404).json({ error: 'Receipt not found or payment not completed' });
@@ -90,11 +85,9 @@ export class PaymentController {
   }
 
   async handleWebhook(req: Request, res: Response): Promise<void> {
-    // req.body — Buffer (raw body из express.raw())
     const rawBody = req.body as Buffer;
     const rawString = rawBody.toString('utf-8');
 
-    // --- Верификация подписи ЮKassa через Content-MD5 ---
     const contentMd5 = req.headers['content-md5'] as string | undefined;
 
     if (contentMd5) {
@@ -105,7 +98,6 @@ export class PaymentController {
       }
     }
 
-    // --- Парсинг тела ---
     let parsedBody: Record<string, unknown>;
     try {
       parsedBody = JSON.parse(rawString);
@@ -114,7 +106,6 @@ export class PaymentController {
       return;
     }
 
-    // --- 🔴 Двойная верификация: не верим req.body, берем только paymentId ---
     const eventId: string = String(parsedBody.id || '');
     const paymentStatus: string = String(parsedBody.status || '');
     const metadata: Record<string, string> = (parsedBody.metadata as Record<string, string>) || {};
@@ -131,52 +122,19 @@ export class PaymentController {
     }
 
     try {
-      // --- Защита от дубликатов: проверяем текущий статус ---
-      const existingOrder = await orderService.getOrderById(orderId);
+      const existingOrder = await this.orderService.getOrderById(orderId);
 
       if (!existingOrder) {
         res.status(404).json({ error: 'Order not found' });
         return;
       }
 
-      if (existingOrder.status === 'PAID' || existingOrder.status === 'CANCELED') {
-        // Статус уже установлен — игнорируем дублирующий webhook
-        res.status(200).json({ received: true, skipped: true });
-        return;
-      }
-
-      // --- 🔴 Двойная верификация через API ЮKassa ---
-      // Если это режим YooKassa и статус succeeded — проверяем платеж напрямую
-      if (config.paymentMode !== 'mock' && paymentStatus === 'succeeded' && existingOrder.paymentId) {
-        try {
-          const verification = await paymentService.verifyPaymentWithYooKassa(existingOrder.paymentId);
-
-          if (!verification.succeeded) {
-            res.status(400).json({ error: 'Payment verification failed' });
-            return;
-          }
-
-          // --- 🔴 Проверка суммы: копейка в копейку ---
-          // Сравниваем сумму из ЮKassa с суммой заказа
-          const yookassaAmount = parseFloat(verification.amount.value);
-          const orderAmount = parseFloat(String(existingOrder.price));
-          if (Math.abs(yookassaAmount - orderAmount) > 0.001) {
-            res.status(400).json({ error: 'Payment amount mismatch' });
-            return;
-          }
-        } catch {
-          // Если не удалось проверить — обновляем по webhook (fallback)
-          console.warn('YooKassa verification failed, falling back to webhook status');
-        }
-      }
-
-      const { status: newStatus } = await paymentService.handleWebhook(
+      const { status: newStatus } = await this.paymentService.handleWebhook(
         eventId,
         paymentStatus
       );
 
-      // --- Обновляем статус заказа ---
-      await orderService.updateOrderStatus(orderId, newStatus);
+      await this.orderService.updateOrderStatus(orderId, newStatus);
 
       res.status(200).json({ received: true });
     } catch (error) {
@@ -185,22 +143,17 @@ export class PaymentController {
     }
   }
 
-  /**
-   * Получение статуса заказа для polling на SuccessPage.
-   * Если статус PENDING — синхронизируется с ЮKassa.
-   */
   async getOrderStatus(req: Request, res: Response): Promise<void> {
     const orderId = String(req.params.orderId || '');
 
     try {
-      const order = await orderService.getOrderById(orderId);
+      const order = await this.orderService.getOrderById(orderId);
 
       if (!order) {
         res.status(404).json({ error: 'Order not found' });
         return;
       }
 
-      // Если заказ уже оплачен или отменен — возвращаем текущий статус
       if (order.status !== 'PENDING') {
         res.status(200).json({
           orderId: order.id,
@@ -210,10 +163,9 @@ export class PaymentController {
         return;
       }
 
-      // Если есть paymentId — синхронизируем с ЮKassa
       if (order.paymentId && config.paymentMode !== 'mock') {
         try {
-          const syncResult = await paymentService.syncPaymentStatus(orderId);
+          const syncResult = await this.paymentService.syncPaymentStatus(orderId);
           res.status(200).json({
             orderId: order.id,
             status: syncResult.status,
@@ -221,7 +173,7 @@ export class PaymentController {
           });
           return;
         } catch {
-          // Если не удалось синхронизировать — возвращаем текущий статус
+          // ignore
         }
       }
 

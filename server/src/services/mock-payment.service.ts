@@ -31,23 +31,6 @@ export interface ReceiptData {
   customerEmail?: string;
 }
 
-// TODO: Раскомментировать для отображения банка-эмитента в чеке:
-// function detectBank(cardNumber: string): string {
-//   const cleaned = cardNumber.replace(/\s|-/g, '');
-//   const bin = cleaned.substring(0, 4);
-//   const bankMap: Record<string, string> = {
-//     '4111': 'SberBank', '5213': 'Tinkoff', '5160': 'VTB',
-//     '5469': 'Alfa-Bank', '4276': 'SberBank', '4000': 'Raiffeisen',
-//   };
-//   return bankMap[bin] || 'MockBank';
-// }
-
-/**
- * MockPaymentService — эмулятор платежного шлюза.
- *
- * Используется при PAYMENT_MODE=mock для демонстрации оплаты
- * с вводом карты, валидацией по Луну и имитацией ответа банка.
- */
 export class MockPaymentService {
   private orderService: OrderService;
 
@@ -59,16 +42,9 @@ export class MockPaymentService {
     return uuidv4();
   }
 
-  /**
-   * Обрабатывает "оплату" картой (PCI DSS compliant).
-   *
-   * 🔴 Принимаем только last4 цифры карты и outcome.
-   * Полные реквизиты карты НЕ принимаются и НЕ логируются.
-   */
   async processPayment(input: MockCardInput): Promise<MockPaymentResult> {
     const { orderId, cardLast4, outcome } = input;
 
-    // Валидация orderId
     const order = await this.orderService.getOrderById(orderId);
     if (!order) {
       return {
@@ -90,7 +66,6 @@ export class MockPaymentService {
       };
     }
 
-    // Валидация last4 (только 4 цифры)
     if (!/^\d{4}$/.test(cardLast4)) {
       return {
         success: false,
@@ -101,14 +76,12 @@ export class MockPaymentService {
       };
     }
 
-    // --- Имитация задержки банка (2 секунды) ---
+    // Имитация задержки банка
     await new Promise((resolve) => setTimeout(resolve, 2000));
 
-    // Генерация ID платежа и транзакции
     const paymentId = `mock_pay_${this.generateId()}`;
     const transactionId = `txn_${this.generateId().replace(/-/g, '').substring(0, 16)}`;
 
-    // Обновление заказа
     await this.orderService.updatePaymentId(orderId, paymentId);
     await this.orderService.updateOrderStatus(orderId, outcome === 'success' ? 'PAID' : 'CANCELED');
 
@@ -120,16 +93,12 @@ export class MockPaymentService {
     };
   }
 
-  /**
-   * Формирует данные для чека (🟠 IDOR protection: маскировка персональных данных).
-   */
   async getReceipt(orderId: string, cardLast4: string, cardHolder: string): Promise<ReceiptData | null> {
     const order = await this.orderService.getOrderById(orderId);
     if (!order || order.status !== 'PAID') {
       return null;
     }
 
-    // --- 🟠 Маскировка email (первая буква + ***@domain) ---
     const maskedEmail = this.maskEmail(order.customerEmail);
 
     return {
@@ -148,9 +117,6 @@ export class MockPaymentService {
     };
   }
 
-  /**
-   * Маскирует email: v***@mail.ru
-   */
   private maskEmail(email: string): string {
     const [name, domain] = email.split('@');
     if (!name || !domain) return '***@***.***';
@@ -158,11 +124,7 @@ export class MockPaymentService {
     return `${maskedName}@${domain}`;
   }
 
-  /**
-   * Имитация webhook от банка (для внутренней согласованности)
-   */
   async simulateWebhook(paymentId: string): Promise<{ status: OrderStatus; paymentId: string }> {
-    // Webhook уже обработан в processPayment, но эмулируем для полноты архитектуры
     return { status: 'PAID', paymentId };
   }
 }

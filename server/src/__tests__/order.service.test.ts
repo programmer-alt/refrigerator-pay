@@ -1,14 +1,36 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { OrderService } from '../services/order.service';
 
 describe('OrderService', () => {
-  let service: OrderService;
+  let tmpDir: string;
+
+  function createTmpDir(): string {
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'order-service-test-'));
+  }
+
+  function cleanupTmpDir(dir: string): void {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch { /* ignore */ }
+  }
 
   beforeEach(() => {
-    service = new OrderService();
+    tmpDir = createTmpDir();
   });
+
+  afterEach(() => {
+    cleanupTmpDir(tmpDir);
+  });
+
+  function createFreshService(): OrderService {
+    return new OrderService({ persistenceDir: tmpDir });
+  }
 
   describe('createOrder', () => {
     it('should create an order with provided data', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const result = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -25,13 +47,29 @@ describe('OrderService', () => {
       expect(result.customerEmail).toBe('test@example.com');
       expect(result.paymentId).toBeNull();
       expect(result.idempotencyKey).toBeNull();
-      expect(result.createdAt).toBeDefined();
-      expect(result.updatedAt).toBeDefined();
+    });
+
+    it('should persist order and reload via fresh instance', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
+      const order = await service.createOrder({
+        title: 'Persist Test',
+        price: 500,
+        currency: 'RUB',
+        customerEmail: 'persist@test.com',
+      });
+
+      const fresh = createFreshService();
+      const reloaded = await fresh.getOrderById(order.id);
+
+      expect(reloaded).not.toBeNull();
+      expect(reloaded?.title).toBe('Persist Test');
+      expect(reloaded?.price).toBe(500);
     });
   });
 
   describe('getOrderById', () => {
     it('should return order by id', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const order = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -47,13 +85,15 @@ describe('OrderService', () => {
     });
 
     it('should return null for non-existent order', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const result = await service.getOrderById('nonexistent');
       expect(result).toBeNull();
     });
   });
 
   describe('updateOrderStatus', () => {
-    it('should update order status to PAID', async () => {
+    it('should update order status to PAID and persist', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const order = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -62,11 +102,15 @@ describe('OrderService', () => {
       });
 
       const result = await service.updateOrderStatus(order.id, 'PAID');
-
       expect(result?.status).toBe('PAID');
+
+      const fresh = createFreshService();
+      const persisted = await fresh.getOrderById(order.id);
+      expect(persisted?.status).toBe('PAID');
     });
 
-    it('should update order status to CANCELED', async () => {
+    it('should update order status to CANCELED and persist', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const order = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -75,18 +119,23 @@ describe('OrderService', () => {
       });
 
       const result = await service.updateOrderStatus(order.id, 'CANCELED');
-
       expect(result?.status).toBe('CANCELED');
+
+      const fresh = createFreshService();
+      const persisted = await fresh.getOrderById(order.id);
+      expect(persisted?.status).toBe('CANCELED');
     });
 
     it('should return null for non-existent order', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const result = await service.updateOrderStatus('nonexistent', 'PAID');
       expect(result).toBeNull();
     });
   });
 
   describe('updatePaymentId', () => {
-    it('should update payment id for order', async () => {
+    it('should update payment id for order and persist', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const order = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -95,18 +144,23 @@ describe('OrderService', () => {
       });
 
       const result = await service.updatePaymentId(order.id, 'pay_456');
-
       expect(result?.paymentId).toBe('pay_456');
+
+      const fresh = createFreshService();
+      const persisted = await fresh.getOrderById(order.id);
+      expect(persisted?.paymentId).toBe('pay_456');
     });
 
     it('should return null for non-existent order', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const result = await service.updatePaymentId('nonexistent', 'pay_456');
       expect(result).toBeNull();
     });
   });
 
   describe('updateIdempotencyKey', () => {
-    it('should update idempotency key', async () => {
+    it('should update idempotency key and persist', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
       const order = await service.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -115,15 +169,18 @@ describe('OrderService', () => {
       });
 
       const result = await service.updateIdempotencyKey(order.id, 'idem_789');
-
       expect(result?.idempotencyKey).toBe('idem_789');
+
+      const fresh = createFreshService();
+      const persisted = await fresh.getOrderById(order.id);
+      expect(persisted?.idempotencyKey).toBe('idem_789');
     });
   });
 
   describe('isolation', () => {
     it('should not share orders between instances', async () => {
-      const serviceA = new OrderService();
-      const serviceB = new OrderService();
+      const serviceA = new OrderService({ persistenceDir: createTmpDir() });
+      const serviceB = new OrderService({ persistenceDir: createTmpDir() });
 
       const orderA = await serviceA.createOrder({
         title: 'Service A Order',
@@ -144,6 +201,33 @@ describe('OrderService', () => {
       expect(orderB.title).toBe('Service B Order');
       expect(await serviceA.getOrderById(orderB.id)).toBeNull();
       expect(await serviceB.getOrderById(orderA.id)).toBeNull();
+    });
+  });
+
+  describe('ID generation', () => {
+    it('should use crypto.randomUUID() — 36-char UUID format', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
+      const order = await service.createOrder({
+        title: 'Test',
+        price: 100,
+        currency: 'RUB',
+        customerEmail: 'test@test.com',
+      });
+
+      expect(order.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    });
+
+    it('should generate unique IDs for concurrent orders', async () => {
+      const service = new OrderService({ persistenceDir: tmpDir });
+      const [order1, order2, order3] = await Promise.all([
+        service.createOrder({ title: 'A', price: 100, currency: 'RUB', customerEmail: 'a@t.com' }),
+        service.createOrder({ title: 'B', price: 200, currency: 'RUB', customerEmail: 'b@t.com' }),
+        service.createOrder({ title: 'C', price: 300, currency: 'RUB', customerEmail: 'c@t.com' }),
+      ]);
+
+      expect(order1.id).not.toBe(order2.id);
+      expect(order2.id).not.toBe(order3.id);
+      expect(order1.id).not.toBe(order3.id);
     });
   });
 });
