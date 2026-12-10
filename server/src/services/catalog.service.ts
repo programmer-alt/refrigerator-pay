@@ -6,7 +6,7 @@ export const PRODUCTS: Product[] = [
     title: 'Двухкамерный холодильник NoFrost',
     price: 45990,
     currency: 'RUB',
-    image: 'https://images.unsplash.com/photo-1571175443880-49e1d25b2bc5?w=600&h=400&fit=crop',
+    image: '/images/fridge1.svg',
     description: 'Просторный холодильник с технологией No Frost. Автоматическое размораживание обеих камер.',
     specs: [
       { label: 'No Frost', value: 'Да' },
@@ -21,7 +21,7 @@ export const PRODUCTS: Product[] = [
     title: 'Холодильник Side-by-Side с диспенсером',
     price: 89990,
     currency: 'RUB',
-    image: 'https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?w=600&h=400&fit=crop',
+    image: '/images/fridge2.svg',
     description: 'Премиальный холодильник формата Side-by-Side. Диспенсер для воды и льда.',
     specs: [
       { label: 'No Frost', value: 'Да' },
@@ -36,7 +36,7 @@ export const PRODUCTS: Product[] = [
     title: 'Компактный холодильник с нижней морозильной камерой',
     price: 32490,
     currency: 'RUB',
-    image: 'https://images.unsplash.com/photo-1585771724684-38269d6639fd?w=600&h=400&fit=crop',
+    image: '/images/fridge3.svg',
     description: 'Энергоэффективный холодильник с расположением морозилки внизу. Тихая работа.',
     specs: [
       { label: 'No Frost', value: 'Нет' },

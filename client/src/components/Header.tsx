@@ -1,24 +1,29 @@
+import { Link, NavLink } from 'react-router-dom';
 import { Refrigerator } from 'lucide-react';
 import './Header.css';
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  isActive ? 'header__link header__link--active' : 'header__link';
 
 export function Header() {
   return (
     <header className="header">
       <div className="header__inner">
-        <div className="header__logo">
-          <Refrigerator size={28} />
+        <Link to="/" className="header__logo" aria-label="FrigoShop — на главную">
+          <Refrigerator size={28} aria-hidden="true" />
           <span>FrigoShop</span>
-        </div>
-        <nav className="header__nav">
-          <a href="/" className="header__link">
+        </Link>
+
+        <nav className="header__nav" aria-label="Основная навигация">
+          <NavLink to="/" end className={navLinkClass}>
             Каталог
-          </a>
-          <a href="#" className="header__link">
+          </NavLink>
+          <NavLink to="/delivery" className={navLinkClass}>
             Доставка
-          </a>
-          <a href="#" className="header__link">
+          </NavLink>
+          <NavLink to="/contacts" className={navLinkClass}>
             Контакты
-          </a>
+          </NavLink>
         </nav>
       </div>
     </header>

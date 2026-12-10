@@ -1,0 +1,43 @@
+.info-page {
+  min-height: calc(100vh - 64px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.info-page__inner {
+  max-width: 520px;
+  width: 100%;
+}
+
+.info-page__title {
+  color: #f1f5f9;
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.info-page__text {
+  color: #94a3b8;
+  font-size: 16px;
+  margin: 0 0 32px;
+}
+
+.info-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #3b82f6;
+  font-size: 14px;
+}
+
+.info-page__back:hover {
+  color: #60a5fa;
+}
+
+.info-page__back:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
