@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
@@ -16,8 +16,11 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
   const [step, setStep] = useState<'form' | 'processing' | 'redirect' | 'error'>('form');
   const [errorMessage, setErrorMessage] = useState('');
   const [orderId, setOrderId] = useState('');
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
 
   const handleBuy = async () => {
+    if (step === 'processing' || step === 'redirect') return;
+
     if (!email.trim()) {
       setErrorMessage('Введите email');
       return;
@@ -44,27 +47,35 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
       // Step 2: Create payment intent
       const payment = await api.payments.createIntent({ orderId: order.id });
 
-      setOrderId(payment.orderId);
-      setStep('redirect');
+      if (!payment.confirmationUrl) throw new Error('Не удалось получить ссылку на оплату');
 
-      // Если URL внешний (ЮKassa) — редирект через window.location,
-      // если внутренний (mock) — через React Router
-      const isExternalUrl = payment.confirmationUrl.startsWith('http://') || payment.confirmationUrl.startsWith('https://');
-      
-      setTimeout(() => {
-        if (isExternalUrl) {
-          window.location.href = payment.confirmationUrl;
-        } else {
-          const paymentUrl = new URL(payment.confirmationUrl);
-          navigate(paymentUrl.pathname + paymentUrl.search);
-        }
-      }, 1500);
+      setOrderId(payment.orderId);
+      setPaymentUrl(payment.confirmationUrl);
+      setStep('redirect');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Произошла ошибка';
       setErrorMessage(message);
       setStep('error');
     }
   };
+
+  // Редирект на оплату как эффект: очищается при размонтировании модалки,
+  // поэтому закрытие окна отменяет переход.
+  useEffect(() => {
+    if (step !== 'redirect' || !paymentUrl) return;
+
+    const url = new URL(paymentUrl, window.location.origin);
+    const isExternal = url.origin !== window.location.origin;
+    const timer = setTimeout(() => {
+      if (isExternal) {
+        window.location.href = url.toString();
+      } else {
+        navigate(url.pathname + url.search);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [step, paymentUrl, navigate]);
 
   return (
     <div className="modal-overlay" onClick={onClose}>

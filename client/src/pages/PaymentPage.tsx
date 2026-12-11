@@ -290,7 +290,7 @@ export function PaymentPage() {
 
         {/* Test Cards Hint */}
         <div className="payment-page__test-cards">
-          <p className="payment-page__test-cards-title">Тестовые номера карт (валидные по Луну):</p>
+          <p className="payment-page__test-cards-title">Тестовые номера карт:</p>
           <div className="payment-page__test-cards-grid">
             {testCards.map((tc) => (
               <button

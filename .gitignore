@@ -35,3 +35,4 @@ server/.tunnel-url
 
 # Interview docs
 INTERVIEW.md
+client/tsconfig.tsbuildinfo

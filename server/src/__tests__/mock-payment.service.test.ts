@@ -11,7 +11,7 @@ describe('MockPaymentService', () => {
   });
 
   describe('processPayment', () => {
-    it('should process successful payment (card valid by Luhn)', async () => {
+    it('should process successful payment', async () => {
       const order = await orderService.createOrder({
         title: 'Test Product',
         price: 1000,
@@ -19,7 +19,7 @@ describe('MockPaymentService', () => {
         customerEmail: 'test@example.com',
       });
 
-      // cardLast4='2222' passes Luhn for prefix 5213: 5213000000002222
+      // cardLast4='2222' — корректные 4 цифры
       const result = await service.processPayment({
         orderId: order.id,
         cardLast4: '2222',
@@ -81,7 +81,7 @@ describe('MockPaymentService', () => {
       expect(result.message).toBe('Неверный формат последних 4 цифр карты');
     });
 
-    it('should process failed payment (card invalid by Luhn)', async () => {
+    it('should process failed payment', async () => {
       const order = await orderService.createOrder({
         title: 'Test',
         price: 1000,
@@ -89,7 +89,7 @@ describe('MockPaymentService', () => {
         customerEmail: 'test@test.com',
       });
 
-      // cardLast4='0000' fails Luhn for all prefixes (5213000000000000 fails)
+      // outcome='fail' переводит заказ в статус CANCELED
       const result = await service.processPayment({
         orderId: order.id,
         cardLast4: '0000',
@@ -118,7 +118,7 @@ describe('MockPaymentService', () => {
         customerEmail: 'b@test.com',
       });
 
-      // cardLast4='2222' passes Luhn for prefix 5213
+      // оба платежа используют корректный cardLast4
       const result1 = await service.processPayment({
         orderId: order1.id,
         cardLast4: '2222',
