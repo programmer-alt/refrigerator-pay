@@ -2,22 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CheckCircle, ArrowLeft, Download, Printer, Receipt as ReceiptIcon } from 'lucide-react';
 import { api } from '../services/api';
+import type { ReceiptData } from '../types';
 import './ReceiptPage.css';
-
-interface ReceiptData {
-  orderId: string;
-  paymentId: string;
-  transactionId: string;
-  title: string;
-  price: number;
-  currency: string;
-  cardLast4: string;
-  cardHolder: string;
-  paymentDate: string;
-  status: string;
-  event: string;
-  customerEmail?: string;
-}
 
 export function ReceiptPage() {
   const { orderId } = useParams<{ orderId: string }>();

@@ -1,17 +1,28 @@
-import crypto from 'node:crypto';
-import type { Request, Response } from 'express';
-import { PaymentService } from '../services/payment.service';
-import { MockPaymentService } from '../services/mock-payment.service';
-import { OrderService } from '../services/order.service';
-import { createPaymentInputSchema, mockPaymentInputSchema, validate } from '../validators';
-import { config } from '../config/env';
+import crypto from 'node:crypto'; // Для проверки цифровых подписей (MD5)
+import type { Request, Response } from 'express'; // Типы запроса и ответа Express
+import { PaymentService } from '../services/payment.service'; // Сервис для реальных платежей (ЮKassa)
+import { MockPaymentService } from '../services/mock-payment.service'; // Сервис для демо-оплаты
+import { OrderService } from '../services/order.service'; // Сервис для работы с заказами
+import { createPaymentInputSchema, mockPaymentInputSchema, validate } from '../validators'; // Схемы валидации данных
+import { config } from '../config/env'; // Конфигурация (режимы оплаты и т.д.)
 
+/**
+ * Контроллер оплаты — «Диспетчер» между клиентом и сервисами.
+ * Он не делает сложную логику сам, а только:
+ * 1. Принимает запрос от клиента.
+ * 2. Проверяет данные (валидация).
+ * 3. Передает работу в соответствующий сервис.
+ * 4. Возвращает результат клиенту.
+ */
 export class PaymentController {
+  // Зависимости: сервисы, которые будут выполнять работу
   private paymentService: PaymentService;
   private mockPaymentService: MockPaymentService;
   private orderService: OrderService;
 
+  // Конструктор: получаем доступ ко всем сервисам
   constructor(sharedOrderService?: OrderService, paymentService?: PaymentService, mockPaymentService?: MockPaymentService) {
+    // Если сервис не передан — создаем новый
     this.orderService = sharedOrderService ?? new OrderService();
     this.paymentService = paymentService ?? new PaymentService(this.orderService);
     this.mockPaymentService = mockPaymentService ?? new MockPaymentService(this.orderService);
@@ -34,7 +45,9 @@ export class PaymentController {
     }
   }
 
+  // Обработка «оплаты» в демо-режиме (Mock)
   async processMockPayment(req: Request, res: Response): Promise<void> {
+    // Проверяем, что клиент прислал правильные данные
     const validation = validate(mockPaymentInputSchema, req.body);
 
     if (!validation.success) {
@@ -43,8 +56,10 @@ export class PaymentController {
     }
 
     try {
+      // Передаем данные в Mock-сервис для обработки «платежа»
       const result = await this.mockPaymentService.processPayment(validation.data);
 
+      // Если оплата не прошла — возвращаем ошибку
       if (!result.success) {
         res.status(400).json({
           success: false,
@@ -53,6 +68,7 @@ export class PaymentController {
         return;
       }
 
+      // Возвращаем успех и ID платежа
       res.status(200).json({
         success: true,
         paymentId: result.paymentId,
@@ -65,18 +81,24 @@ export class PaymentController {
     }
   }
 
+  // Сборка и возврат данных для чека
   async getReceipt(req: Request, res: Response): Promise<void> {
+    // Берем ID заказа из URL
     const orderId = String(req.params.orderId || '');
+    // Берем последние 4 цифры карты и имя владельца из параметров запроса
     const { cardLast4 = '0000', cardHolder = '' } = req.query as Record<string, string>;
 
     try {
+      // Передаем данные в Mock-сервис для сборки чека
       const receipt = await this.mockPaymentService.getReceipt(orderId, cardLast4, cardHolder);
 
+      // Если заказа нет или он не оплачен — возвращаем 404
       if (!receipt) {
         res.status(404).json({ error: 'Receipt not found or payment not completed' });
         return;
       }
 
+      // Возвращаем данные чека клиенту
       res.status(200).json(receipt);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -84,12 +106,17 @@ export class PaymentController {
     }
   }
 
+  // Обработка уведомления от банка (Webhook)
+  // Банк сам стучится на этот URL, когда оплата проходит
   async handleWebhook(req: Request, res: Response): Promise<void> {
+    // Берем «сырые» данные (не JSON) — это важно для проверки подписи
     const rawBody = req.body as Buffer;
     const rawString = rawBody.toString('utf-8');
 
+    // Берем MD5-подпись из заголовков запроса
     const contentMd5 = req.headers['content-md5'] as string | undefined;
 
+    // Проверяем, что данные не подделаны (если подпись есть)
     if (contentMd5) {
       const computedMd5 = crypto.createHash('md5').update(rawBody).digest('base64');
       if (computedMd5 !== contentMd5) {
@@ -98,6 +125,7 @@ export class PaymentController {
       }
     }
 
+    // Парсим JSON из «сырых» данных
     let parsedBody: Record<string, unknown>;
     try {
       parsedBody = JSON.parse(rawString);
@@ -106,11 +134,13 @@ export class PaymentController {
       return;
     }
 
+    // Достаем важные поля из уведомления
     const eventId: string = String(parsedBody.id || '');
     const paymentStatus: string = String(parsedBody.status || '');
     const metadata: Record<string, string> = (parsedBody.metadata as Record<string, string>) || {};
     const orderId: string = metadata.order_id || '';
 
+    // Проверяем, что все обязательные поля есть
     if (!eventId || !paymentStatus) {
       res.status(400).json({ error: 'Missing eventId or paymentStatus' });
       return;
@@ -122,6 +152,7 @@ export class PaymentController {
     }
 
     try {
+      // Ищем заказ в базе
       const existingOrder = await this.orderService.getOrderById(orderId);
 
       if (!existingOrder) {
@@ -129,13 +160,16 @@ export class PaymentController {
         return;
       }
 
+      // Передаем статус оплаты в PaymentService
       const { status: newStatus } = await this.paymentService.handleWebhook(
         eventId,
         paymentStatus
       );
 
+      // Обновляем статус заказа в базе (например, на PAID)
       await this.orderService.updateOrderStatus(orderId, newStatus);
 
+      // Подтверждаем банку, что мы получили уведомление
       res.status(200).json({ received: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -143,10 +177,12 @@ export class PaymentController {
     }
   }
 
+  // Проверка статуса заказа (для polling — регулярной проверки)
   async getOrderStatus(req: Request, res: Response): Promise<void> {
     const orderId = String(req.params.orderId || '');
 
     try {
+      // Ищем заказ в базе
       const order = await this.orderService.getOrderById(orderId);
 
       if (!order) {
@@ -154,6 +190,7 @@ export class PaymentController {
         return;
       }
 
+      // Если заказ уже оплачен или отменен — просто возвращаем его статус
       if (order.status !== 'PENDING') {
         res.status(200).json({
           orderId: order.id,
@@ -163,6 +200,7 @@ export class PaymentController {
         return;
       }
 
+      // Если заказ еще в ожидании — проверяем статус через реальный банк
       if (order.paymentId && config.paymentMode !== 'mock') {
         try {
           const syncResult = await this.paymentService.syncPaymentStatus(orderId);
@@ -173,10 +211,11 @@ export class PaymentController {
           });
           return;
         } catch {
-          // ignore
+          // ignore — если не удалось синхронизировать, возвращаем локальный статус
         }
       }
 
+      // Возвращаем локальный статус заказа
       res.status(200).json({
         orderId: order.id,
         status: order.status,
