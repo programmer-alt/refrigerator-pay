@@ -50,21 +50,27 @@ export class OrderController {
     }
   }
 
+  // Получение заказа по ID
   async getOrderById(req: Request, res: Response): Promise<void> {
+    // Берем ID заказа из URL (например, /orders/abc-123)
     const id = req.params.id as string;
 
+    // Проверяем, что ID не пустой
     if (!id || id.length === 0) {
       res.status(400).json({ error: 'Order ID is required' });
       return;
     }
 
+    // Передаем ID в сервис для поиска заказа в базе данных
     const order = await this.orderService.getOrderById(id);
 
+    // Если заказ не найден — возвращаем 404
     if (!order) {
       res.status(404).json({ error: 'Order not found' });
       return;
     }
 
+    // Возвращаем данные заказа клиенту
     res.status(200).json(order);
   }
 }

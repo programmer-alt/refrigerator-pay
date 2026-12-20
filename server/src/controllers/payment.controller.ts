@@ -116,13 +116,16 @@ export class PaymentController {
     // Берем MD5-подпись из заголовков запроса
     const contentMd5 = req.headers['content-md5'] as string | undefined;
 
-    // Проверяем, что данные не подделаны (если подпись есть)
-    if (contentMd5) {
-      const computedMd5 = crypto.createHash('md5').update(rawBody).digest('base64');
-      if (computedMd5 !== contentMd5) {
-        res.status(401).json({ error: 'Invalid webhook signature' });
-        return;
-      }
+    // Подпись обязательна для webhook
+    if (!contentMd5) {
+      res.status(401).json({ error: 'Missing webhook signature' });
+      return;
+    }
+
+    const computedMd5 = crypto.createHash('md5').update(rawBody).digest('base64');
+    if (computedMd5 !== contentMd5) {
+      res.status(401).json({ error: 'Invalid webhook signature' });
+      return;
     }
 
     // Парсим JSON из «сырых» данных
