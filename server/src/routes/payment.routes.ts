@@ -31,11 +31,8 @@ router.get('/status/:orderId', (req: Request, res: Response) =>
   paymentController.getOrderStatus(req, res)
 );
 
-// Webhook требует raw body для проверки Content-MD5 подписи
-router.post(
-  '/webhook',
-  express.raw({ type: 'application/json' }),
-  (req: Request, res: Response) => paymentController.handleWebhook(req, res)
-);
+// Webhook: использует стандартный express.json() из index.ts
+// req.rawBody захвачен verify() — точные байты для проверки подписи
+router.post('/webhook', (req: Request, res: Response) => paymentController.handleWebhook(req, res));
 
 export default router;

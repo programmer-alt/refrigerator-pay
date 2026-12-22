@@ -1,6 +1,10 @@
 import dotenv from 'dotenv';
 
-dotenv.config();
+// Загружаем переменные из .env файла только один раз
+if (!process.env.__DOTENV_LOADED__) {
+  dotenv.config();
+  process.env.__DOTENV_LOADED__ = 'true';
+}
 
 interface Config {
   port: number;
