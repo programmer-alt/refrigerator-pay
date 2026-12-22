@@ -109,29 +109,44 @@ export class PaymentController {
   // Обработка уведомления от банка (Webhook)
   // Банк сам стучится на этот URL, когда оплата проходит
   async handleWebhook(req: Request, res: Response): Promise<void> {
-    // Берем «сырые» данные (не JSON) — это важно для проверки подписи
-    const rawBody = req.body as Buffer;
-    const rawString = rawBody.toString('utf-8');
+    // Берем «сырые» байты напрямую из req.rawBody (Buffer)
+    // verify() в express.json() захватил их ПЕРЕД парсингом — точные байты
+    const rawBodyBuffer = req.rawBody || Buffer.from('');
 
-    // Берем MD5-подпись из заголовков запроса
+    // Получаем заголовки подписи от банка
     const contentMd5 = req.headers['content-md5'] as string | undefined;
+    const xSignature = req.headers['x-yooKassa-Signature'] as string | undefined;
 
-    // Подпись обязательна для webhook
-    if (!contentMd5) {
-      res.status(401).json({ error: 'Missing webhook signature' });
-      return;
+    // Проверяем подлинность запроса (Webhook Verification)
+    let isValid = false;
+
+    // Способ 1: Современная и надежная проверка (HMAC-SHA256)
+    // ЮKassa отправляет подпись в заголовке X-YooKassa-Signature
+    if (xSignature) {
+      const [algorithm, signature] = xSignature.split(' ');
+      if (algorithm === 'HmacSHA256' && signature) {
+        const hmac = crypto.createHmac('sha256', config.yookassa.secretKey);
+        const calculatedSignature = hmac.update(rawBodyBuffer).digest('hex');
+        isValid = crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature));
+      }
     }
 
-    const computedMd5 = crypto.createHash('md5').update(rawBody).digest('base64');
-    if (computedMd5 !== contentMd5) {
+    // Способ 2: Фоллбэк на MD5 (для совместимости со старыми версиями)
+    if (!isValid && contentMd5) {
+      const computedMd5 = crypto.createHash('md5').update(rawBodyBuffer).digest('base64');
+      isValid = computedMd5 === contentMd5;
+    }
+
+    // Если подпись не прошла проверку — отклоняем запрос
+    if (!isValid) {
       res.status(401).json({ error: 'Invalid webhook signature' });
       return;
     }
 
-    // Парсим JSON из «сырых» данных
+    // Парсим JSON из «сырых» данных (только после проверки подписи!)
     let parsedBody: Record<string, unknown>;
     try {
-      parsedBody = JSON.parse(rawString);
+      parsedBody = JSON.parse(rawBodyBuffer.toString('utf-8'));
     } catch {
       res.status(400).json({ error: 'Invalid JSON body' });
       return;

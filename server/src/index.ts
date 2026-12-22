@@ -48,7 +48,15 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '10mb' }));
+// 🛡️ Middleware для захвата "сырого" тела запроса ПЕРЕД парсингом.
+// verify() вызывается Express ДО превращения JSON, поэтому захватывает точные байты.
+// Это необходимо для проверки подписи вебхуков (MD5/HMAC).
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    (req as Request).rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 
 // Request logging
