@@ -48,13 +48,11 @@ app.use(
   })
 );
 
-// 🛡️ Middleware для захвата "сырого" тела запроса ПЕРЕД парсингом.
-// verify() вызывается Express ДО превращения JSON, поэтому захватывает точные байты.
-// Это необходимо для проверки подписи вебхуков (MD5/HMAC).
+// 🛡️ JSON parser — verify сохраняет rawBody для webhook route
 app.use(express.json({
   limit: '10mb',
-  verify: (req, _res, buf) => {
-    (req as Request).rawBody = buf;
+  verify: (_req, _res, buf) => {
+    (_req as Request).rawBody = buf;
   },
 }));
 app.use(express.urlencoded({ extended: true }));
@@ -88,12 +86,6 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     error: 'Internal server error',
     ...(process.env.NODE_ENV === 'development' && { message: err.message }),
   });
-});
-
-// Start server
-app.listen(config.port, () => {
-  console.log(`🚀 Server running on http://localhost:${config.port}`);
-  console.log(`📦 CORS allowed from: ${config.clientUrl}`);
 });
 
 export default app;

@@ -113,28 +113,27 @@ export class PaymentController {
     // verify() в express.json() захватил их ПЕРЕД парсингом — точные байты
     const rawBodyBuffer = req.rawBody || Buffer.from('');
 
-    // Получаем заголовки подписи от банка
-    const contentMd5 = req.headers['content-md5'] as string | undefined;
-    const xSignature = req.headers['x-yooKassa-Signature'] as string | undefined;
+    // Node.js lowercases HTTP headers, поэтому ключи всегда в нижнем регистре
+    const xSignature = req.headers['x-yookassa-signature'] as string | undefined;
 
     // Проверяем подлинность запроса (Webhook Verification)
     let isValid = false;
 
-    // Способ 1: Современная и надежная проверка (HMAC-SHA256)
-    // ЮKassa отправляет подпись в заголовке X-YooKassa-Signature
+    // HMAC-SHA256 проверка — единственный допустимый метод аутентификации
+    // ЮKassa отправляет подпись в заголовке x-yookassa-signature (lowercase)
     if (xSignature) {
       const [algorithm, signature] = xSignature.split(' ');
       if (algorithm === 'HmacSHA256' && signature) {
         const hmac = crypto.createHmac('sha256', config.yookassa.secretKey);
         const calculatedSignature = hmac.update(rawBodyBuffer).digest('hex');
-        isValid = crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(calculatedSignature));
+        // Проверяем равную длину до timingSafeEqual, чтобы не выбросить RangeError
+        if (signature.length === calculatedSignature.length) {
+          isValid = crypto.timingSafeEqual(
+            Buffer.from(signature),
+            Buffer.from(calculatedSignature)
+          );
+        }
       }
-    }
-
-    // Способ 2: Фоллбэк на MD5 (для совместимости со старыми версиями)
-    if (!isValid && contentMd5) {
-      const computedMd5 = crypto.createHash('md5').update(rawBodyBuffer).digest('base64');
-      isValid = computedMd5 === contentMd5;
     }
 
     // Если подпись не прошла проверку — отклоняем запрос

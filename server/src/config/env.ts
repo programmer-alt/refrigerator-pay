@@ -1,9 +1,10 @@
 import dotenv from 'dotenv';
 
-// Загружаем переменные из .env файла только один раз
-if (!process.env.__DOTENV_LOADED__) {
+// Module-local guard — не зависит от externally controllable process.env
+let _dotenvLoaded = false;
+if (!_dotenvLoaded) {
   dotenv.config();
-  process.env.__DOTENV_LOADED__ = 'true';
+  _dotenvLoaded = true;
 }
 
 interface Config {

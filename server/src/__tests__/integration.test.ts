@@ -1,5 +1,5 @@
 import request from 'supertest';
-import app from '../index';
+import app from '../test-app';
 
 describe('Integration — API Routes', () => {
   describe('GET /health', () => {
@@ -220,7 +220,7 @@ describe('Integration — API Routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('orderId', orderId);
-      expect(res.body).toHaveProperty('status', 'paid');
+      expect(res.body).toHaveProperty('status', 'succeeded');
     });
 
     it('should return 404 when order not paid', async () => {

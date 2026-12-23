@@ -2,6 +2,7 @@ import { OrderController } from '../controllers/order.controller';
 import { OrderService } from '../services/order.service';
 import { CatalogService } from '../services/catalog.service';
 import type { Request, Response } from 'express';
+import { createTestOrderService } from './test-helpers';
 
 function createMockRes() {
   const res: Partial<Response> = {
@@ -26,7 +27,7 @@ describe('OrderController', () => {
   let catalogService: CatalogService;
 
   beforeEach(() => {
-    orderService = new OrderService();
+    orderService = createTestOrderService();
     catalogService = new CatalogService();
     controller = new OrderController(orderService, catalogService);
   });
