@@ -22,5 +22,6 @@ export default {
       lines: 70,
     },
   },
+  setupFiles: ['<rootDir>/src/__tests__/setup-env.ts'],
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
 };

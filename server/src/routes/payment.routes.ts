@@ -31,8 +31,7 @@ router.get('/status/:orderId', (req: Request, res: Response) =>
   paymentController.getOrderStatus(req, res)
 );
 
-// Webhook: использует стандартный express.json() из index.ts
-// req.rawBody захвачен verify() — точные байты для проверки подписи
+// Webhook: rawBody уже сохранён глобальным middleware в index.ts
 router.post('/webhook', (req: Request, res: Response) => paymentController.handleWebhook(req, res));
 
 export default router;

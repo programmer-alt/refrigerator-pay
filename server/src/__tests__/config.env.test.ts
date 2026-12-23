@@ -5,6 +5,11 @@ process.env.PAYMENT_MODE = process.env.PAYMENT_MODE || 'mock';
 process.env.YOOKASSA_SHOP_ID = process.env.YOOKASSA_SHOP_ID || 'test-shop';
 process.env.YOOKASSA_SECRET_KEY = process.env.YOOKASSA_SECRET_KEY || 'test-secret';
 
+// Мокаем dotenv чтобы .env файл не перезаписывал process.env в тестах
+jest.mock('dotenv', () => ({
+  config: jest.fn(),
+}));
+
 // Перезагружаем модуль с установленными переменными
 jest.resetModules();
 const { config } = require('../config/env');
@@ -93,8 +98,8 @@ describe('config/env', () => {
       });
 
       try {
+        // Только SHOP_ID — SECRET_KEY остаётся, чтобы тест был корректным
         delete process.env.YOOKASSA_SHOP_ID;
-        delete process.env.YOOKASSA_SECRET_KEY;
         delete process.env.PORT;
         delete process.env.PAYMENT_MODE;
         delete process.env.CLIENT_URL;

@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { PaymentController } from '../controllers/payment.controller';
-import { OrderService } from '../services/order.service';
 import { PaymentService } from '../services/payment.service';
 import { MockPaymentService } from '../services/mock-payment.service';
 import type { Request, Response } from 'express';
+import { createTestOrderService } from './test-helpers';
 
 function createMockRes() {
   const res: Partial<Response> = {
@@ -26,12 +26,12 @@ function createMockReq(overrides = {}): Partial<Request> {
 
 describe('PaymentController', () => {
   let controller: PaymentController;
-  let orderService: OrderService;
+  let orderService: any;
   let paymentService: PaymentService;
   let mockPaymentService: MockPaymentService;
 
   beforeEach(() => {
-    orderService = new OrderService();
+    orderService = createTestOrderService();
     paymentService = new PaymentService(orderService);
     mockPaymentService = new MockPaymentService(orderService);
     controller = new PaymentController(orderService, paymentService, mockPaymentService);
@@ -190,11 +190,11 @@ describe('PaymentController', () => {
       });
     }
 
-    function md5Base64(str: string): string {
-      return crypto.createHash('md5').update(str).digest('base64');
+    function hmacSignature(payload: string, secret: string): string {
+      return crypto.createHmac('sha256', secret).update(payload).digest('hex');
     }
 
-    it('should return 200 when MD5 signature is valid and order exists', async () => {
+    it('should return 200 when HMAC signature is valid and order exists', async () => {
       const res = createMockRes();
       const order = await orderService.createOrder({
         title: 'Test Product',
@@ -204,11 +204,11 @@ describe('PaymentController', () => {
       });
 
       const rawBody = makeWebhookPayload('succeeded', order.id);
-      const contentMd5 = md5Base64(rawBody);
+      const signature = hmacSignature(rawBody, 'test-secret-key');
 
       const req = createMockReq({
-        rawBody,
-        headers: { 'content-md5': contentMd5 },
+        rawBody: Buffer.from(rawBody),
+        headers: { 'x-yookassa-signature': `HmacSHA256 ${signature}` },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
@@ -218,7 +218,7 @@ describe('PaymentController', () => {
       expect(body.received).toBe(true);
     });
 
-    it('should return 401 when content-md5 header is missing and no HMAC signature', async () => {
+    it('should return 401 when no signature header is provided', async () => {
       const res = createMockRes();
       const rawBody = makeWebhookPayload('succeeded', 'order-456');
 
@@ -232,13 +232,28 @@ describe('PaymentController', () => {
       expect(res.status).toHaveBeenCalledWith(401);
     });
 
-    it('should return 401 when MD5 signature is invalid', async () => {
+    it('should return 401 when HMAC signature is invalid', async () => {
       const res = createMockRes();
       const rawBody = makeWebhookPayload('succeeded', 'order-456');
 
       const req = createMockReq({
         rawBody: Buffer.from(rawBody),
-        headers: { 'content-md5': 'invalid-signature' },
+        headers: { 'x-yookassa-signature': 'HmacSHA256 invalidsignature' },
+      });
+
+      await (controller as any).handleWebhook(req as Request, res as Response);
+
+      expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    it('should return 500 when HMAC signature length differs from calculated digest', async () => {
+      const res = createMockRes();
+      const rawBody = makeWebhookPayload('succeeded', 'order-456');
+
+      // Wrong length signature — should not crash, should return 401
+      const req = createMockReq({
+        rawBody: Buffer.from(rawBody),
+        headers: { 'x-yookassa-signature': 'HmacSHA256 short' },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
@@ -249,11 +264,11 @@ describe('PaymentController', () => {
     it('should return 400 when JSON body is invalid', async () => {
       const res = createMockRes();
       const rawBody = 'not-json';
-      const contentMd5 = md5Base64(rawBody);
+      const signature = hmacSignature(rawBody, 'test-secret-key');
 
       const req = createMockReq({
-        rawBody,
-        headers: { 'content-md5': contentMd5 },
+        rawBody: Buffer.from(rawBody),
+        headers: { 'x-yookassa-signature': `HmacSHA256 ${signature}` },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
@@ -264,11 +279,11 @@ describe('PaymentController', () => {
     it('should return 400 when eventId or paymentStatus is missing', async () => {
       const res = createMockRes();
       const rawBody = JSON.stringify({ metadata: {} });
-      const contentMd5 = md5Base64(rawBody);
+      const signature = hmacSignature(rawBody, 'test-secret-key');
 
       const req = createMockReq({
-        rawBody,
-        headers: { 'content-md5': contentMd5 },
+        rawBody: Buffer.from(rawBody),
+        headers: { 'x-yookassa-signature': `HmacSHA256 ${signature}` },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
@@ -283,11 +298,11 @@ describe('PaymentController', () => {
         status: 'succeeded',
         metadata: {},
       });
-      const contentMd5 = md5Base64(rawBody);
+      const signature = hmacSignature(rawBody, 'test-secret-key');
 
       const req = createMockReq({
-        rawBody,
-        headers: { 'content-md5': contentMd5 },
+        rawBody: Buffer.from(rawBody),
+        headers: { 'x-yookassa-signature': `HmacSHA256 ${signature}` },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
@@ -302,11 +317,11 @@ describe('PaymentController', () => {
         status: 'succeeded',
         metadata: { order_id: 'nonexistent' },
       });
-      const contentMd5 = md5Base64(rawBody);
+      const signature = hmacSignature(rawBody, 'test-secret-key');
 
       const req = createMockReq({
         rawBody: Buffer.from(rawBody),
-        headers: { 'content-md5': contentMd5 },
+        headers: { 'x-yookassa-signature': `HmacSHA256 ${signature}` },
       });
 
       await (controller as any).handleWebhook(req as Request, res as Response);
