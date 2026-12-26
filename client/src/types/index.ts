@@ -64,3 +64,16 @@ export interface ReceiptData {
   event: string;
   customerEmail?: string;
 }
+
+export interface PaymentStatusResponse {
+  orderId: string;
+  status: string;
+  synced: boolean;
+}
+
+export interface MockPaymentResult {
+  success: boolean;
+  paymentId: string;
+  transactionId: string;
+  orderId: string;
+}
