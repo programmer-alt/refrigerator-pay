@@ -24,38 +24,43 @@ export class PaymentService {
   }
 
   /**
-   * Создание платежа.
-   * Проверяет заказ и переключает логику по режиму:
-   * - mock: имитирует создание платежа без вызова банка
-   * - yookassa: создаёт реальный платёж через ЮKassa API
-   */
-  async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResponse> {
-    const { orderId } = input;
-    const order = await this.orderService.getOrderById(orderId);
+    * Создание платежа.
+    * Проверяет заказ и переключает логику по режиму:
+    * - mock: имитирует создание платежа без вызова банка
+    * - yookassa: создаёт реальный платёж через ЮKassa API
+    *
+    * @param input — данные платежа с orderId и опциональным mode
+    */
+   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResponse> {
+     const { orderId, mode } = input;
+     const order = await this.orderService.getOrderById(orderId);
 
-    // Заказ не найден — ошибка 404 генерируется контроллером
-    if (!order) {
-      throw new Error(`Order with id ${orderId} not found`);
-    }
+     // Заказ не найден — ошибка 404 генерируется контроллером
+     if (!order) {
+       throw new Error(`Order with id ${orderId} not found`);
+     }
 
-    // Оплачивать можно только заказы со статусом PENDING
-    // Это предотвращает двойную оплату одного заказа
-    if (order.status !== 'PENDING') {
-      throw new Error(`Order is not in PENDING status. Current status: ${order.status}`);
-    }
+     // Оплачивать можно только заказы со статусом PENDING
+     // Это предотвращает двойную оплату одного заказа
+     if (order.status !== 'PENDING') {
+       throw new Error(`Order is not in PENDING status. Current status: ${order.status}`);
+     }
 
-    // --- Mock-режим (демо, без банка) ---
-    if (config.paymentMode === 'mock') {
-      const mockPaymentId = `mock_payment_${orderId}_${Date.now()}`;
-      // Записываем mock-paymentId в заказ, чтобы контроллер мог его вернуть
-      await this.orderService.updatePaymentId(orderId, mockPaymentId);
-      const paymentUrl = `${config.clientUrl}/payment?orderId=${orderId}`;
-      return { confirmationUrl: paymentUrl, orderId };
-    }
+     // Определяем эффективный режим: клиентский mode > серверный config
+     const effectiveMode = mode ?? config.paymentMode;
 
-    // --- Реальный банк (ЮKassa) ---
-    return await this.createYooKassaPayment(order);
-  }
+     // --- Mock-режим (демо, без банка) ---
+     if (effectiveMode === 'mock') {
+       const mockPaymentId = `mock_payment_${orderId}_${Date.now()}`;
+       // Записываем mock-paymentId в заказ, чтобы контроллер мог его вернуть
+       await this.orderService.updatePaymentId(orderId, mockPaymentId);
+       const paymentUrl = `${config.clientUrl}/payment?orderId=${orderId}`;
+       return { confirmationUrl: paymentUrl, orderId };
+     }
+
+     // --- Реальный банк (ЮKassa) ---
+     return await this.createYooKassaPayment(order);
+   }
 
   /**
    * Обработка webhook'а от банка.

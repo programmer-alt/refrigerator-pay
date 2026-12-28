@@ -68,15 +68,18 @@ export const api = {
   // --- Платежи ---
   payments: {
     /**
-     * Создать платёжный интент (получить ссылку/данные для перехода
-     * на внешний платёжный шлюз).
-     */
-    createIntent(payload: CreatePaymentPayload): Promise<CreatePaymentResponse> {
-      return fetchJson<CreatePaymentResponse>('/payments/create-intent', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-    },
+      * Создать платёжный интент (получить ссылку/данные для перехода
+      * на внешний платёжный шлюз).
+      * @param payload — данные платежа (orderId)
+      * @param mode — режим оплаты: 'mock' или 'yookassa'
+      */
+     createIntent(payload: CreatePaymentPayload, mode?: 'mock' | 'yookassa'): Promise<CreatePaymentResponse> {
+       const url = mode ? `/payments/create-intent?mode=${mode}` : '/payments/create-intent';
+       return fetchJson<CreatePaymentResponse>(url, {
+         method: 'POST',
+         body: JSON.stringify(payload),
+       });
+     },
 
     /**
      * Эмуляция успешной оплаты (dev/mok-эндпоинт).

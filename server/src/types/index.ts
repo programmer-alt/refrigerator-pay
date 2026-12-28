@@ -20,6 +20,7 @@ export type OrderStatus = 'PENDING' | 'PAID' | 'CANCELED';
 
 export interface CreatePaymentInput {
   orderId: string;
+  mode?: 'mock' | 'yookassa';
 }
 
 export interface CreatePaymentResponse {

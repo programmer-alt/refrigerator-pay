@@ -184,3 +184,74 @@
   color: #ef4444;
   font-size: 13px;
 }
+
+/* --- Выбор способа оплаты --- */
+.modal__payment-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #334155;
+}
+
+.modal__payment-label {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.modal__pay-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+}
+
+/* ЮKassa — фиолетовая */
+.modal__pay-btn--yookassa {
+  background: #2a1f5e;
+  border-color: #7b61ff44;
+  color: #c4b5fd;
+}
+
+.modal__pay-btn--yookassa:hover {
+  background: #332677;
+  border-color: #7b61ff88;
+}
+
+.modal__pay-btn--yookassa.modal__pay-btn--active {
+  background: #7b61ff;
+  border-color: #7b61ff;
+  color: white;
+  box-shadow: 0 0 16px #7b61ff44;
+}
+
+/* Демо — зелёная */
+.modal__pay-btn--mock {
+  background: #1a3a2a;
+  border-color: #22c55e44;
+  color: #86efac;
+}
+
+.modal__pay-btn--mock:hover {
+  background: #1f4a34;
+  border-color: #22c55e88;
+}
+
+.modal__pay-btn--mock.modal__pay-btn--active {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: white;
+  box-shadow: 0 0 16px #22c55e44;
+}

@@ -326,3 +326,32 @@
   color: #94a3b8;
   font-size: 16px;
 }
+
+/* YooKassa notice */
+.payment-page__yookassa-notice {
+  text-align: center;
+  padding: 40px 20px;
+  background: linear-gradient(135deg, #1e1e2e 0%, #2a2a3e 100%);
+  border-radius: 12px;
+  border: 1px solid #7b61ff33;
+  margin-bottom: 20px;
+}
+
+.payment-page__yookassa-icon {
+  color: #7b61ff;
+  margin-bottom: 16px;
+}
+
+.payment-page__yookassa-notice h3 {
+  color: #e2e8f0;
+  font-size: 20px;
+  margin: 0 0 12px 0;
+}
+
+.payment-page__yookassa-notice p {
+  color: #94a3b8;
+  font-size: 14px;
+  max-width: 400px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
