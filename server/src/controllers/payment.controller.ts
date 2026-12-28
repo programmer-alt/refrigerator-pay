@@ -37,7 +37,17 @@ export class PaymentController {
     }
 
     try {
-      const payment = await this.paymentService.createPayment(validation.data);
+      // Получаем режим оплаты из query params (если клиент его переопределил)
+      const clientMode = req.query.mode as 'mock' | 'yookassa' | undefined;
+      // Применяем режим клиента, если он валиден; иначе используем серверный конфиг
+      const effectiveMode = (clientMode === 'mock' || clientMode === 'yookassa')
+        ? clientMode
+        : config.paymentMode;
+
+      const payment = await this.paymentService.createPayment({
+        ...validation.data,
+        mode: effectiveMode,
+      });
       res.status(200).json(payment);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';

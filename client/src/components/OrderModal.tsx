@@ -1,9 +1,27 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { X, Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import {
+  X,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+  Banknote,
+  Zap,
+} from "lucide-react";
 import { api } from "../services/api";
 import type { Product } from "../types";
 import "./OrderModal.css";
+
+/** Читаем сохранённый режим оплаты из localStorage */
+function getSavedPaymentMode(): "mock" | "yookassa" {
+  const saved = localStorage.getItem("payment-mode");
+  return saved === "mock" || saved === "yookassa" ? saved : "yookassa";
+}
+
+/** Сохраняем режим оплаты в localStorage */
+function savePaymentMode(mode: "mock" | "yookassa"): void {
+  localStorage.setItem("payment-mode", mode);
+}
 
 interface OrderModalProps {
   product: Product;
@@ -19,6 +37,10 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
   const [errorMessage, setErrorMessage] = useState("");
   const [orderId, setOrderId] = useState("");
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  /** Текущий выбранный режим оплаты */
+  const [selectedMode, setSelectedMode] = useState<"mock" | "yookassa">(
+    getSavedPaymentMode,
+  );
 
   const handleBuy = async () => {
     // защита от двойного клика
@@ -39,16 +61,22 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
     setErrorMessage("");
 
     try {
-      // Step 1: Create order (отправляем только productId — цена берётся на бэкенде)
+      // Step 1: Create order
       const order = await api.orders.create({
         productId: product.id,
         customerEmail: email,
       });
       setOrderId(order.id);
+
       // Step 2: Create payment intent
-      const payment = await api.payments.createIntent({ orderId: order.id });
+      const payment = await api.payments.createIntent(
+        { orderId: order.id },
+        selectedMode,
+      );
+
       if (!payment.confirmationUrl)
         throw new Error("Не удалось получить ссылку на оплату");
+
       setOrderId(payment.orderId);
       setPaymentUrl(payment.confirmationUrl);
       setStep("redirect");
@@ -59,10 +87,7 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
     }
   };
 
-  // Редирект на оплату через useEffect: таймер очищается при размонтировании
-  // компонента или изменении зависимостей, поэтому закрытие модалки до истечения
-  // задержки (1500мс) отменяет переход.
-
+  // Редирект на оплату через useEffect
   useEffect(() => {
     if (step !== "redirect" || !paymentUrl) return;
 
@@ -117,8 +142,39 @@ export function OrderModal({ product, onClose }: OrderModalProps) {
               </div>
             )}
 
+            {/* Выбор способа оплаты — две кнопки */}
+            <div className="modal__payment-options">
+              <span className="modal__payment-label">Способ оплаты:</span>
+
+              <button
+                className={`modal__pay-btn modal__pay-btn--yookassa ${selectedMode === "yookassa" ? "modal__pay-btn--active" : ""}`}
+                onClick={() => {
+                  setSelectedMode("yookassa");        // Обновляет UI: подсвечивает кнопку как активную
+                  savePaymentMode("yookassa");         // Сохраняет выбор в localStorage для следующих сессий
+                }}
+                type="button"
+              >
+                <Banknote size={18} />
+                <span>Оплатить через ЮKassa</span>
+              </button>
+
+              <button
+                className={`modal__pay-btn modal__pay-btn--mock ${selectedMode === "mock" ? "modal__pay-btn--active" : ""}`}
+                onClick={() => {
+                  setSelectedMode("mock");              // Обновляет UI: подсвечивает кнопку как активную
+                  savePaymentMode("mock");              // Сохраняет выбор в localStorage для следующих сессий
+                }}
+                type="button"
+              >
+                <Zap size={18} />
+                <span>Оплатить через демо</span>
+              </button>
+            </div>
+
+            {/* Кнопка подтверждения оплаты */}
             <button className="modal__btn" onClick={handleBuy}>
-              Перейти к оплате
+              Оплатить {product.price.toLocaleString("ru-RU")}{" "}
+              {product.currency}
             </button>
           </div>
         )}
