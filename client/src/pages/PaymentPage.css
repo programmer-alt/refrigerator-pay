@@ -55,6 +55,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .payment-page__order-item {
@@ -67,6 +69,7 @@
   color: #3b82f6;
   font-size: 20px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Form Card */
@@ -124,6 +127,8 @@
   font-family: 'Courier New', monospace;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .payment-page__input:focus {
@@ -197,6 +202,8 @@
   justify-content: center;
   gap: 10px;
   margin-top: 8px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .payment-page__submit-btn:hover:not(:disabled) {
@@ -354,4 +361,172 @@
   max-width: 400px;
   margin: 0 auto;
   line-height: 1.6;
+}
+
+/* ===== RESPONSIVE ===== */
+
+/* Планшеты и меньше */
+@media (max-width: 768px) {
+  .payment-page {
+    padding: 24px 16px;
+  }
+
+  .payment-page__container {
+    gap: 20px;
+  }
+
+  .payment-page__order-summary {
+    padding: 16px;
+  }
+
+  .payment-page__order-item {
+    font-size: 14px;
+  }
+
+  .payment-page__order-amount {
+    font-size: 18px;
+  }
+
+  .payment-page__form-card {
+    padding: 24px 20px;
+  }
+
+  .payment-page__form-title {
+    font-size: 16px;
+  }
+
+  .payment-page__test-cards {
+    padding: 14px;
+  }
+
+  .payment-page__footer {
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+}
+
+/* Мобильные телефоны */
+@media (max-width: 480px) {
+  .payment-page {
+    padding: 16px 12px;
+  }
+
+  .payment-page__container {
+    gap: 16px;
+  }
+
+  .payment-page__header {
+    font-size: 12px;
+  }
+
+  .payment-page__order-summary {
+    padding: 14px;
+  }
+
+  .payment-page__order-title {
+    font-size: 12px;
+  }
+
+  .payment-page__order-item {
+    font-size: 13px;
+  }
+
+  .payment-page__order-amount {
+    font-size: 16px;
+  }
+
+  .payment-page__form-card {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+
+  .payment-page__form-header {
+    margin-bottom: 20px;
+  }
+
+  .payment-page__form-title {
+    font-size: 15px;
+  }
+
+  .payment-page__form {
+    gap: 14px;
+  }
+
+  .payment-page__label {
+    font-size: 12px;
+  }
+
+  .payment-page__input {
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .payment-page__input--small {
+    font-size: 15px;
+  }
+
+  .payment-page__submit-btn {
+    padding: 14px;
+    font-size: 15px;
+  }
+
+  .payment-page__test-cards {
+    padding: 12px;
+  }
+
+  .payment-page__test-cards-title {
+    font-size: 11px;
+  }
+
+  .payment-page__test-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .payment-page__test-card-btn {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .payment-page__back-link {
+    font-size: 13px;
+  }
+
+  .payment-page__secure-footer {
+    font-size: 11px;
+  }
+}
+
+/* Очень маленькие экраны */
+@media (max-width: 360px) {
+  .payment-page {
+    padding: 12px 8px;
+  }
+
+  .payment-page__container {
+    gap: 12px;
+  }
+
+  .payment-page__order-summary {
+    padding: 12px;
+  }
+
+  .payment-page__order-amount {
+    font-size: 14px;
+  }
+
+  .payment-page__form-card {
+    padding: 16px 12px;
+  }
+
+  .payment-page__input {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .payment-page__submit-btn {
+    padding: 12px;
+    font-size: 14px;
+  }
 }

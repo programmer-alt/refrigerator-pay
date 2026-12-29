@@ -44,12 +44,72 @@
   color: #ef4444;
 }
 
+/* ===== RESPONSIVE ===== */
+
+/* Планшеты */
 @media (max-width: 768px) {
-  .shop-page__grid {
-    grid-template-columns: 1fr;
+  .shop-page {
+    padding: 32px 20px;
+  }
+
+  .shop-page__hero {
+    margin-bottom: 36px;
   }
 
   .shop-page__title {
     font-size: 28px;
+  }
+
+  .shop-page__subtitle {
+    font-size: 14px;
+  }
+
+  .shop-page__grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+/* Мобильные телефоны */
+@media (max-width: 480px) {
+  .shop-page {
+    padding: 24px 16px;
+  }
+
+  .shop-page__hero {
+    margin-bottom: 28px;
+  }
+
+  .shop-page__title {
+    font-size: 24px;
+  }
+
+  .shop-page__subtitle {
+    font-size: 13px;
+  }
+
+  .shop-page__grid {
+    gap: 16px;
+  }
+
+  .shop-page__loading,
+  .shop-page__error {
+    font-size: 14px;
+    margin-top: 32px;
+  }
+}
+
+/* Очень маленькие экраны */
+@media (max-width: 360px) {
+  .shop-page {
+    padding: 20px 12px;
+  }
+
+  .shop-page__title {
+    font-size: 20px;
+  }
+
+  .shop-page__subtitle {
+    font-size: 12px;
   }
 }

@@ -74,8 +74,8 @@ export const api = {
       * @param mode — режим оплаты: 'mock' или 'yookassa'
       */
      createIntent(payload: CreatePaymentPayload, mode?: 'mock' | 'yookassa'): Promise<CreatePaymentResponse> {
-       const url = mode ? `/payments/create-intent?mode=${mode}` : '/payments/create-intent';
-       return fetchJson<CreatePaymentResponse>(url, {
+        const url = mode ? `/payments/create-intent?mode=${mode}` : '/payments/create-intent';
+        return fetchJson<CreatePaymentResponse>(url, {
          method: 'POST',
          body: JSON.stringify(payload),
        });

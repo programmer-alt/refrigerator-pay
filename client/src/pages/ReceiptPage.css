@@ -93,6 +93,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .receipt-page__label {
@@ -104,6 +105,8 @@
   color: #e2e8f0;
   font-size: 14px;
   font-weight: 500;
+  text-align: right;
+  word-break: break-all;
 }
 
 .receipt-page__value--mono {
@@ -144,6 +147,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .receipt-page__card-label {
@@ -155,6 +159,8 @@
   color: #e2e8f0;
   font-size: 14px;
   font-weight: 500;
+  text-align: right;
+  word-break: break-all;
 }
 
 /* Status */
@@ -319,5 +325,179 @@
 
   .receipt-page__back-link {
     display: none;
+  }
+}
+
+/* ===== RESPONSIVE ===== */
+
+/* Планшеты и меньше */
+@media (max-width: 768px) {
+  .receipt-page {
+    padding: 24px 16px;
+  }
+
+  .receipt-page__inner {
+    gap: 20px;
+  }
+
+  .receipt-page__title {
+    font-size: 22px;
+  }
+
+  .receipt-page__subtitle {
+    font-size: 14px;
+  }
+
+  .receipt-page__card {
+    padding: 24px 20px;
+  }
+
+  .receipt-page__card-title {
+    font-size: 16px;
+  }
+
+  .receipt-page__value {
+    font-size: 13px;
+  }
+
+  .receipt-page__value--total {
+    font-size: 18px;
+  }
+}
+
+/* Мобильные телефоны */
+@media (max-width: 480px) {
+  .receipt-page {
+    padding: 16px 12px;
+  }
+
+  .receipt-page__inner {
+    gap: 16px;
+  }
+
+  .receipt-page__success-icon svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .receipt-page__title {
+    font-size: 20px;
+  }
+
+  .receipt-page__subtitle {
+    font-size: 13px;
+  }
+
+  .receipt-page__card {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+
+  .receipt-page__card-header {
+    margin-bottom: 4px;
+  }
+
+  .receipt-page__card-title {
+    font-size: 15px;
+  }
+
+  .receipt-page__section {
+    gap: 10px;
+  }
+
+  .receipt-page__section-title {
+    font-size: 11px;
+  }
+
+  .receipt-page__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .receipt-page__label {
+    font-size: 12px;
+  }
+
+  .receipt-page__value {
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .receipt-page__value--total {
+    font-size: 16px;
+  }
+
+  .receipt-page__card-preview {
+    padding: 14px 16px;
+  }
+
+  .receipt-page__card-preview-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .receipt-page__card-label {
+    font-size: 11px;
+  }
+
+  .receipt-page__card-value {
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .receipt-page__actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .receipt-page__action-btn {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+
+  .receipt-page__status-text {
+    font-size: 12px;
+  }
+
+  .receipt-page__back-link {
+    font-size: 13px;
+  }
+}
+
+/* Очень маленькие экраны */
+@media (max-width: 360px) {
+  .receipt-page {
+    padding: 12px 8px;
+  }
+
+  .receipt-page__inner {
+    gap: 12px;
+  }
+
+  .receipt-page__title {
+    font-size: 18px;
+  }
+
+  .receipt-page__card {
+    padding: 16px 12px;
+  }
+
+  .receipt-page__card-title {
+    font-size: 14px;
+  }
+
+  .receipt-page__value {
+    font-size: 12px;
+  }
+
+  .receipt-page__value--total {
+    font-size: 14px;
+  }
+
+  .receipt-page__action-btn {
+    padding: 10px 12px;
+    font-size: 12px;
   }
 }
