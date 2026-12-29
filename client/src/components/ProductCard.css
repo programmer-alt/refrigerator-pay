@@ -141,3 +141,103 @@
 .product-card__btn:hover {
   background: #2563eb;
 }
+
+/* ===== RESPONSIVE ===== */
+
+/* Планшеты */
+@media (max-width: 768px) {
+  .product-card__image-wrapper {
+    height: 200px;
+  }
+
+  .product-card__body {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .product-card__title {
+    font-size: 16px;
+  }
+
+  .product-card__price-value {
+    font-size: 20px;
+  }
+
+  .product-card__btn {
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+}
+
+/* Мобильные телефоны */
+@media (max-width: 480px) {
+  .product-card__image-wrapper {
+    height: 180px;
+  }
+
+  .product-card__body {
+    padding: 14px;
+    gap: 8px;
+  }
+
+  .product-card__title {
+    font-size: 15px;
+  }
+
+  .product-card__rating {
+    font-size: 13px;
+  }
+
+  .product-card__specs {
+    gap: 4px;
+  }
+
+  .product-card__spec {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .product-card__description {
+    font-size: 12px;
+  }
+
+  .product-card__footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .product-card__price-value {
+    font-size: 18px;
+  }
+
+  .product-card__btn {
+    width: 100%;
+    justify-content: center;
+    padding: 12px 16px;
+  }
+}
+
+/* Очень маленькие экраны */
+@media (max-width: 360px) {
+  .product-card__image-wrapper {
+    height: 160px;
+  }
+
+  .product-card__body {
+    padding: 12px;
+  }
+
+  .product-card__title {
+    font-size: 14px;
+  }
+
+  .product-card__price-value {
+    font-size: 16px;
+  }
+
+  .product-card__btn {
+    padding: 10px 14px;
+    font-size: 12px;
+  }
+}

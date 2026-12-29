@@ -10,6 +10,7 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -24,6 +25,7 @@ body {
   background: #0f172a;
   color: #e2e8f0;
   line-height: 1.5;
+  overflow-x: hidden;
 }
 
 #root {
@@ -46,4 +48,38 @@ input {
 ::selection {
   background: #3b82f6;
   color: white;
+}
+
+/* ===== GLOBAL RESPONSIVE ===== */
+
+/* Запрещаем горизонтальный скролл */
+img,
+picture,
+video,
+canvas,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Улучшаем тач-интерфейс на мобильных */
+@media (hover: none) and (pointer: coarse) {
+  button,
+  a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Уменьшаем отступы на маленьких экранах */
+@media (max-width: 480px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  html {
+    font-size: 13px;
+  }
 }
