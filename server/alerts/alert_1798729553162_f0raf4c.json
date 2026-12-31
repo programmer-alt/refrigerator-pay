@@ -1,0 +1,12 @@
+{
+  "id": "alert_1798729553162_f0raf4c",
+  "timestamp": "2026-12-31T15:05:53.162Z",
+  "severity": "critical",
+  "type": "webhook_invalid_signature",
+  "message": "Получен webhook с невалидной подписью",
+  "metadata": {
+    "headers": {},
+    "timestamp": "2026-12-31T15:05:53.162Z"
+  },
+  "retryCount": 0
+}

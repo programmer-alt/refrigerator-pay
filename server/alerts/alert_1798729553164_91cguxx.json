@@ -1,0 +1,14 @@
+{
+  "id": "alert_1798729553164_91cguxx",
+  "timestamp": "2026-12-31T15:05:53.164Z",
+  "severity": "critical",
+  "type": "webhook_invalid_signature",
+  "message": "Получен webhook с невалидной подписью",
+  "metadata": {
+    "headers": {
+      "x-yookassa-signature": "HmacSHA256 invalidsignature"
+    },
+    "timestamp": "2026-12-31T15:05:53.164Z"
+  },
+  "retryCount": 0
+}

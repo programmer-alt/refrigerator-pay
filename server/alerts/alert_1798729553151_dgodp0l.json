@@ -1,0 +1,14 @@
+{
+  "id": "alert_1798729553151_dgodp0l",
+  "timestamp": "2026-12-31T15:05:53.151Z",
+  "severity": "info",
+  "type": "webhook_processed",
+  "message": "Webhook для заказа d6821310-a16d-4b94-8636-05b2dbebe834 обработан успешно. Статус: PAID",
+  "metadata": {
+    "eventId": "event-123",
+    "orderId": "d6821310-a16d-4b94-8636-05b2dbebe834",
+    "paymentStatus": "PAID",
+    "timestamp": "2026-12-31T15:05:53.151Z"
+  },
+  "retryCount": 0
+}

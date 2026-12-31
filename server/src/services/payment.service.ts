@@ -1,6 +1,12 @@
 import type { CreatePaymentInput, CreatePaymentResponse, OrderStatus } from '../types';
 import { OrderService } from './order.service';
 import { config } from '../config/env';
+import { PaymentAlertService } from './payment-alert.service';
+
+// Максимальное количество попыток обработки webhook
+const MAX_WEBHOOK_RETRIES = 3;
+// Максимальное время ожидания оплаты (мс) — 30 минут
+const PAYMENT_TIMEOUT_MS = 30 * 60 * 1000;
 
 /**
  * Платёжный сервис — «Операционист» между нашим сервером и банком (ЮKassa).
@@ -18,9 +24,15 @@ import { config } from '../config/env';
  */
 export class PaymentService {
   private orderService: OrderService;
+  private alertService: PaymentAlertService;
+  // Храним счётчики retries для каждого paymentId
+  private webhookRetryCount: Map<string, number> = new Map();
+  // Храним время последнего обновления статуса
+  private paymentLastChecked: Map<string, string> = new Map();
 
-  constructor(orderService?: OrderService) {
+  constructor(orderService?: OrderService, alertService?: PaymentAlertService) {
     this.orderService = orderService ?? new OrderService();
+    this.alertService = alertService ?? new PaymentAlertService();
   }
 
   /**
@@ -63,22 +75,73 @@ export class PaymentService {
    }
 
   /**
-   * Обработка webhook'а от банка.
-   *
-   * Банк вызывает этот метод через контроллер при изменении статуса платежа.
-   * Определяет режим и делегирует обработку:
-   * - mock: сразу возвращает PAID
-   * - yookassa: разбирает статус по switch-case
-   */
-  async handleWebhook(
-    eventId: string,
-    paymentStatus: string
-  ): Promise<{ status: OrderStatus; paymentId: string }> {
-    if (config.paymentMode === 'mock') {
-      return { status: 'PAID', paymentId: eventId };
-    }
-    return this.handleYooKassaWebhook(eventId, paymentStatus);
-  }
+    * Обработка webhook'а от банка с retry-логикой.
+    *
+    * Если обработка не удалась — сохраняет алерт и планирует retry.
+    * После MAX_WEBHOOK_RETRIES попыток — отправляет critical alert.
+    *
+    * @param eventId — ID платежа в ЮKassa
+    * @param paymentStatus — статус платежа от банка
+    */
+   async handleWebhook(
+     eventId: string,
+     paymentStatus: string
+   ): Promise<{ status: OrderStatus; paymentId: string }> {
+     // Проверяем retry-счётчик
+     const currentRetry = this.webhookRetryCount.get(eventId) ?? 0;
+
+     try {
+       if (config.paymentMode === 'mock') {
+         return { status: 'PAID', paymentId: eventId };
+       }
+       return await this.handleYooKassaWebhook(eventId, paymentStatus);
+     } catch (error) {
+       // Увеличиваем счётчик retry
+       const newRetryCount = currentRetry + 1;
+       this.webhookRetryCount.set(eventId, newRetryCount);
+
+       // Логируем ошибку
+       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+       if (newRetryCount >= MAX_WEBHOOK_RETRIES) {
+         // Критический алерт — webhook не обработался после всех попыток
+         await this.alertService.createAlert(
+           'webhook_failed_permanently',
+           `Webhook для платежа ${eventId} не обработался после ${MAX_WEBHOOK_RETRIES} попыток`,
+           'critical',
+           {
+             eventId,
+             paymentStatus,
+             retryCount: newRetryCount,
+             errorMessage,
+           }
+         );
+
+         // В продакшене здесь: email admin, Slack alert, Sentry error
+         // await sendEmailAlert(...);
+         // await sendSlackAlert(...);
+       } else {
+         // Предупреждение — retry запланирован
+         await this.alertService.createAlert(
+           'webhook_retry_scheduled',
+           `Webhook для платежа ${eventId} требует повторной обработки (попытка ${newRetryCount}/${MAX_WEBHOOK_RETRIES})`,
+           'warning',
+           {
+             eventId,
+             paymentStatus,
+             retryCount: newRetryCount,
+             errorMessage,
+           }
+         );
+
+         // В продакшене: планируем retry через queue (Bull, RabbitMQ)
+         // await scheduleWebhookRetry(eventId, WEBHOOK_RETRY_INTERVAL_MS * newRetryCount);
+       }
+
+       // Пробрасываем ошибку — контроллер вернёт 500
+       throw error;
+     }
+   }
 
   /**
    * Создание платежа в ЮKassa API (v3).
@@ -204,48 +267,126 @@ export class PaymentService {
   }
 
   /**
-   * Синхронизация статуса заказа с банком (polling).
-   *
-   * Периодически запрашивает у ЮKassa актуальный статус платежа.
-   * Используется контроллером, когда клиент спрашивает «оплачен ли заказ?».
-   *
-   * Логика:
-   * 1. Заказ не найден — ошибка
-   * 2. Уже не PENDING (оплачен/отменён) — возвращаем текущий статус, без запроса к банку
-   * 3. Нет paymentId — не синхронизируем, возвращаем PENDING
-   * 4. Запрашиваем статус у банка → если succeeded — обновляем заказ на PAID
-   * 5. При ошибке банка — игнорируем и возвращаем локальный статус
-   */
-  async syncPaymentStatus(orderId: string): Promise<{
-    status: OrderStatus;
-    synced: boolean;
-  }> {
-    const order = await this.orderService.getOrderById(orderId);
-    if (!order) {
-      throw new Error(`Order with id ${orderId} not found`);
-    }
+    * Синхронизация статуса заказа с банком (polling) с retry-логикой.
+    *
+    * Используется контроллером, когда клиент спрашивает «оплачен ли заказ?».
+    *
+    * Логика:
+    * 1. Заказ не найден — ошибка
+    * 2. Уже не PENDING (оплачен/отменён) — возвращаем текущий статус
+    * 3. Нет paymentId — не синхронизируем, возвращаем PENDING
+    * 4. Запрашиваем статус у банка с retry (3 попытки с экспоненциальной задержкой)
+    * 5. Если succeeded — обновляем заказ на PAID
+    * 6. При ошибке — логируем alert и возвращаем локальный статус
+    * 7. Если заказ завис (PENDING > 30 мин) — critical alert
+    */
+   async syncPaymentStatus(orderId: string): Promise<{
+     status: OrderStatus;
+     synced: boolean;
+   }> {
+     const order = await this.orderService.getOrderById(orderId);
+     if (!order) {
+       throw new Error(`Order with id ${orderId} not found`);
+     }
 
-    // Заказ уже завершён — банком не трогаем
-    if (order.status !== 'PENDING') {
-      return { status: order.status, synced: false };
-    }
+     // Заказ уже завершён — банком не трогаем
+     if (order.status !== 'PENDING') {
+       return { status: order.status, synced: false };
+     }
 
-    // Нет paymentId — синхронизировать не с чем
-    if (!order.paymentId) {
-      return { status: 'PENDING', synced: false };
-    }
+     // Нет paymentId — не синхронизировать с чем
+     if (!order.paymentId) {
+       return { status: 'PENDING', synced: false };
+     }
 
-    try {
-      const verification = await this.verifyPaymentWithYooKassa(order.paymentId);
-      if (verification.succeeded) {
-        await this.orderService.updateOrderStatus(orderId, 'PAID');
-        return { status: 'PAID', synced: true };
-      }
-    } catch {
-      // Игнорируем ошибки банка: если не удалось синхронизировать,
-      // возвращаем локальный статус PENDING — безопаснее, чем кидать 500
-    }
+     // Проверяем на "зависший" заказ
+     const isStuck = this.isStuckPayment(order);
+     if (isStuck) {
+       await this.alertService.createAlert(
+         'stuck_payment_detected',
+         `Заказ ${orderId} завис в статусе PENDING более ${PAYMENT_TIMEOUT_MS / 60000} минут`,
+         'critical',
+         {
+           orderId,
+           paymentId: order.paymentId,
+           createdAt: order.createdAt,
+           lastChecked: this.paymentLastChecked.get(orderId),
+         }
+       );
 
-    return { status: 'PENDING', synced: false };
-  }
+       // В продакшене: alert менеджеру, авто-отмена заказа
+       // await cancelStuckOrder(orderId);
+     }
+
+     // Retry-логика: 3 попытки с экспоненциальной задержкой
+     const maxRetries = 3;
+     for (let attempt = 1; attempt <= maxRetries; attempt++) {
+       try {
+         const verification = await this.verifyPaymentWithYooKassa(order.paymentId);
+
+         // Обновляем время последней проверки
+         this.paymentLastChecked.set(orderId, new Date().toISOString());
+
+         if (verification.succeeded) {
+           await this.orderService.updateOrderStatus(orderId, 'PAID');
+           return { status: 'PAID', synced: true };
+         }
+       } catch (error) {
+         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+         // Логируем попытку
+         if (attempt < maxRetries) {
+           await this.alertService.createAlert(
+             'payment_sync_retry',
+             `Попытка ${attempt}/${maxRetries} синхронизации заказа ${orderId} не удалась`,
+             'warning',
+             {
+               orderId,
+               paymentId: order.paymentId,
+               attempt,
+               errorMessage,
+             }
+           );
+
+           // Экспоненциальная задержка: 1с, 2с, 4с
+           const delay = 1000 * Math.pow(2, attempt - 1);
+           await this.sleep(delay);
+           continue;
+         }
+
+         // Все попытки не удались — critical alert
+         await this.alertService.createAlert(
+           'payment_sync_failed',
+           `Не удалось синхронизировать заказ ${orderId} после ${maxRetries} попыток`,
+           'critical',
+           {
+             orderId,
+             paymentId: order.paymentId,
+             attempts: maxRetries,
+             errorMessage,
+           }
+         );
+
+         // В продакшене: alert в Slack, email, Sentry
+       }
+     }
+
+     return { status: 'PENDING', synced: false };
+   }
+
+  /**
+    * Проверяет, "завис" ли заказ (PENDING более заданного времени)
+    */
+   private isStuckPayment(order: { createdAt: string }): boolean {
+     const createdAt = new Date(order.createdAt).getTime();
+     const now = Date.now();
+     return now - createdAt > PAYMENT_TIMEOUT_MS;
+   }
+
+  /**
+    * Утилита: sleep (задержка)
+    */
+   private sleep(ms: number): Promise<void> {
+     return new Promise((resolve) => setTimeout(resolve, ms));
+   }
 }

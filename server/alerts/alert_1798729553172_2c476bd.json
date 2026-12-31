@@ -1,0 +1,14 @@
+{
+  "id": "alert_1798729553172_2c476bd",
+  "timestamp": "2026-12-31T15:05:53.172Z",
+  "severity": "warning",
+  "type": "webhook_order_not_found",
+  "message": "Webhook для заказа nonexistent, но заказ не найден в базе",
+  "metadata": {
+    "eventId": "event-123",
+    "paymentStatus": "succeeded",
+    "orderId": "nonexistent",
+    "timestamp": "2026-12-31T15:05:53.172Z"
+  },
+  "retryCount": 0
+}
