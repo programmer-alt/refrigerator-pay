@@ -1,0 +1,13 @@
+{
+  "id": "alert_1798729553170_ajf4fkc",
+  "timestamp": "2026-12-31T15:05:53.170Z",
+  "severity": "warning",
+  "type": "webhook_missing_order_id",
+  "message": "Webhook без order_id в metadata",
+  "metadata": {
+    "eventId": "event-123",
+    "paymentStatus": "succeeded",
+    "timestamp": "2026-12-31T15:05:53.170Z"
+  },
+  "retryCount": 0
+}

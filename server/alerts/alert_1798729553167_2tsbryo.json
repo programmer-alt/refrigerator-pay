@@ -1,0 +1,12 @@
+{
+  "id": "alert_1798729553167_2tsbryo",
+  "timestamp": "2026-12-31T15:05:53.167Z",
+  "severity": "warning",
+  "type": "webhook_invalid_json",
+  "message": "Получен webhook с невалидным JSON",
+  "metadata": {
+    "rawBody": "not-json",
+    "timestamp": "2026-12-31T15:05:53.167Z"
+  },
+  "retryCount": 0
+}

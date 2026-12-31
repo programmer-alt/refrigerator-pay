@@ -4,13 +4,20 @@ import { PaymentController } from '../controllers/payment.controller';
 import { orderService } from './shared-services';
 import { PaymentService } from '../services/payment.service';
 import { MockPaymentService } from '../services/mock-payment.service';
+import { PaymentAlertService } from '../services/payment-alert.service';
 
 const router = express.Router();
 
 // Shared OrderService instance — все контроллеры используют одну Map
-const paymentService = new PaymentService(orderService);
+const alertService = new PaymentAlertService();
+const paymentService = new PaymentService(orderService, alertService);
 const mockPaymentService = new MockPaymentService(orderService);
-const paymentController = new PaymentController(orderService, paymentService, mockPaymentService);
+const paymentController = new PaymentController(
+  orderService,
+  paymentService,
+  mockPaymentService,
+  alertService
+);
 
 router.post('/create-intent', (req: Request, res: Response) =>
   paymentController.createPaymentIntent(req, res)

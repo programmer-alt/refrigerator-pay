@@ -1,0 +1,12 @@
+{
+  "id": "alert_1798729553168_9g1kfzg",
+  "timestamp": "2026-12-31T15:05:53.168Z",
+  "severity": "warning",
+  "type": "webhook_missing_fields",
+  "message": "Webhook без обязательных полей eventId или paymentStatus",
+  "metadata": {
+    "parsedBody": "{\"metadata\":{}}",
+    "timestamp": "2026-12-31T15:05:53.168Z"
+  },
+  "retryCount": 0
+}

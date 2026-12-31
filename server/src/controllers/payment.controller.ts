@@ -3,6 +3,7 @@ import type { Request, Response } from "express"; // Типы запроса и 
 import { PaymentService } from "../services/payment.service"; // Сервис для реальных платежей (ЮKassa)
 import { MockPaymentService } from "../services/mock-payment.service"; // Сервис для демо-оплаты
 import { OrderService } from "../services/order.service"; // Сервис для работы с заказами
+import { PaymentAlertService } from "../services/payment-alert.service"; // Сервис алертов
 import {
   createPaymentInputSchema,
   mockPaymentInputSchema,
@@ -23,17 +24,20 @@ export class PaymentController {
   private paymentService: PaymentService;
   private mockPaymentService: MockPaymentService;
   private orderService: OrderService;
+  private alertService: PaymentAlertService;
 
   // Конструктор: получаем доступ ко всем сервисам
   constructor(
     sharedOrderService?: OrderService,
     paymentService?: PaymentService,
     mockPaymentService?: MockPaymentService,
+    alertService?: PaymentAlertService,
   ) {
     // Если сервис не передан — создаем новый
     this.orderService = sharedOrderService ?? new OrderService();
+    this.alertService = alertService ?? new PaymentAlertService();
     this.paymentService =
-      paymentService ?? new PaymentService(this.orderService);
+      paymentService ?? new PaymentService(this.orderService, this.alertService);
     this.mockPaymentService =
       mockPaymentService ?? new MockPaymentService(this.orderService);
   }
@@ -139,7 +143,7 @@ export class PaymentController {
   }
 
   // Обработка уведомления от банка (Webhook)
-  // Банк сам стучится на этот URL, когда оплата проходит
+  // Банк сам стучится на этот URL когда оплата проходит
   async handleWebhook(req: Request, res: Response): Promise<void> {
     // Берем «сырые» байты напрямую из req.rawBody (Buffer)
     // verify() в express.json() захватил их ПЕРЕД парсингом — точные байты
@@ -172,6 +176,16 @@ export class PaymentController {
 
     // Если подпись не прошла проверку — отклоняем запрос
     if (!isValid) {
+      await this.alertService.createAlert(
+        'webhook_invalid_signature',
+        'Получен webhook с невалидной подписью',
+        'critical',
+        {
+          ip: req.ip,
+          headers: req.headers,
+          timestamp: new Date().toISOString(),
+        }
+      );
       res.status(401).json({ error: "Invalid webhook signature" });
       return;
     }
@@ -181,6 +195,15 @@ export class PaymentController {
     try {
       parsedBody = JSON.parse(rawBodyBuffer.toString("utf-8"));
     } catch {
+      await this.alertService.createAlert(
+        'webhook_invalid_json',
+        'Получен webhook с невалидным JSON',
+        'warning',
+        {
+          rawBody: rawBodyBuffer.toString("utf-8").substring(0, 200),
+          timestamp: new Date().toISOString(),
+        }
+      );
       res.status(400).json({ error: "Invalid JSON body" });
       return;
     }
@@ -194,11 +217,30 @@ export class PaymentController {
 
     // Проверяем, что все обязательные поля есть
     if (!eventId || !paymentStatus) {
+      await this.alertService.createAlert(
+        'webhook_missing_fields',
+        'Webhook без обязательных полей eventId или paymentStatus',
+        'warning',
+        {
+          parsedBody: JSON.stringify(parsedBody).substring(0, 200),
+          timestamp: new Date().toISOString(),
+        }
+      );
       res.status(400).json({ error: "Missing eventId or paymentStatus" });
       return;
     }
 
     if (!orderId) {
+      await this.alertService.createAlert(
+        'webhook_missing_order_id',
+        'Webhook без order_id в metadata',
+        'warning',
+        {
+          eventId,
+          paymentStatus,
+          timestamp: new Date().toISOString(),
+        }
+      );
       res.status(400).json({ error: "Missing order_id in webhook metadata" });
       return;
     }
@@ -208,11 +250,22 @@ export class PaymentController {
       const existingOrder = await this.orderService.getOrderById(orderId);
 
       if (!existingOrder) {
+        await this.alertService.createAlert(
+          'webhook_order_not_found',
+          `Webhook для заказа ${orderId}, но заказ не найден в базе`,
+          'warning',
+          {
+            eventId,
+            paymentStatus,
+            orderId,
+            timestamp: new Date().toISOString(),
+          }
+        );
         res.status(404).json({ error: "Order not found" });
         return;
       }
 
-      // Передаем статус оплаты в PaymentService
+      // Передаем статус оплаты в PaymentService (с retry-логикой внутри)
       const { status: newStatus } = await this.paymentService.handleWebhook(
         eventId,
         paymentStatus,
@@ -221,11 +274,43 @@ export class PaymentController {
       // Обновляем статус заказа в базе (например, на PAID)
       await this.orderService.updateOrderStatus(orderId, newStatus);
 
+      // Логируем успешную обработку
+      await this.alertService.createAlert(
+        'webhook_processed',
+        `Webhook для заказа ${orderId} обработан успешно. Статус: ${newStatus}`,
+        'info',
+        {
+          eventId,
+          orderId,
+          paymentStatus: newStatus,
+          timestamp: new Date().toISOString(),
+        }
+      );
+
       // Подтверждаем банку, что мы получили уведомление
       res.status(200).json({ received: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
-      res.status(400).json({ error: message });
+
+      // Логируем ошибку обработки
+      await this.alertService.createAlert(
+        'webhook_processing_error',
+        `Ошибка обработки webhook для заказа ${orderId}: ${message}`,
+        'critical',
+        {
+          eventId,
+          orderId,
+          paymentStatus,
+          errorMessage: message,
+          timestamp: new Date().toISOString(),
+        }
+      );
+
+      // В продакшене: alert в Slack/Telegram, email, Sentry
+      // await sendSlackAlert(...);
+      // await sendEmailAlert(...);
+
+      res.status(500).json({ error: message });
     }
   }
 
